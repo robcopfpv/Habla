@@ -241,7 +241,7 @@ class AndroidSpeechSource(
 
     private val recognitionListener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
-            listener.onStatus("Listening…")
+            if (running && !paused) listener.onStatus("Listening…")
         }
 
         override fun onBeginningOfSpeech() {}
