@@ -49,11 +49,25 @@ class MainActivity : Activity(), TranslationSession.Ui {
     private lateinit var engineText: TextView
     private lateinit var hearingText: TextView
     private lateinit var historyText: TextView
+    private lateinit var copyReportButton: Button
+    private val buttonShape = GradientDrawable()
+    private var errorReport: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this)
+        BuildConfigInfo.versionName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
+        } catch (_: Throwable) { "?" }
         setContentView(buildLayout())
-        newSession()
+        CrashLog.takeLast(this)?.let { report ->
+            showError("Habla closed unexpectedly last time. Tap \"Copy error report\" and send it to Claude so it can be fixed.", report)
+        }
+        try {
+            newSession()
+        } catch (e: Throwable) {
+            showError("Habla couldn't start (${e.javaClass.simpleName}).", CrashLog.describe(e, "creating session"))
+        }
     }
 
     override fun onResume() {
@@ -90,21 +104,22 @@ class MainActivity : Activity(), TranslationSession.Ui {
             return
         }
         refreshEarbuds()
-        s.start()
+        hideReport()
         setRunningUi(true)
+        s.start()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_MIC) {
             if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toggle()
-            else showError("The app needs the microphone to hear customers. Tap Start again to allow it.")
+            else showError("The app needs the microphone to hear customers. Tap Start again to allow it.", null)
         }
     }
 
     private fun setRunningUi(running: Boolean) {
         startButton.text = if (running) "STOP" else "START"
-        (startButton.background as GradientDrawable).setColor(if (running) RED else GREEN)
+        buttonShape.setColor(if (running) RED else GREEN)
         if (running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
@@ -129,9 +144,25 @@ class MainActivity : Activity(), TranslationSession.Ui {
         renderHistory()
     }
 
-    override fun showError(message: String) = runOnUiThread {
+    override fun showError(message: String, details: String?) = runOnUiThread {
         statusText.text = "⚠ $message"
         if (session?.running != true) setRunningUi(false)
+        if (details != null) {
+            errorReport = details
+            copyReportButton.visibility = View.VISIBLE
+        }
+    }
+
+    private fun hideReport() {
+        errorReport = null
+        copyReportButton.visibility = View.GONE
+    }
+
+    private fun copyReport() {
+        val report = errorReport ?: return
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Habla error report", report))
+        android.widget.Toast.makeText(this, "Error report copied. Paste it into your chat with Claude.", android.widget.Toast.LENGTH_LONG).show()
     }
 
     override fun onReady(speechEngine: String, translationEngine: String) = runOnUiThread {
@@ -177,7 +208,7 @@ class MainActivity : Activity(), TranslationSession.Ui {
             text = "START"
             textSize = 30f
             setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(GREEN) }
+            background = buttonShape.apply { cornerRadius = dp(20).toFloat(); setColor(GREEN) }
             setOnClickListener { toggle() }
         }
         root.addView(startButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(120)).apply { topMargin = dp(14) })
@@ -189,6 +220,13 @@ class MainActivity : Activity(), TranslationSession.Ui {
             setPadding(0, dp(10), 0, 0)
         }
         root.addView(statusText)
+
+        copyReportButton = Button(this).apply {
+            text = "Copy error report"
+            visibility = View.GONE
+            setOnClickListener { copyReport() }
+        }
+        root.addView(copyReportButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
         hearingText = TextView(this).apply {
             textSize = 17f

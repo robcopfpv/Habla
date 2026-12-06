@@ -32,6 +32,11 @@ class AndroidSpeechSource(
     /** BCP-47 language tag, for example "es-US" or "es-MX". */
     private val languageTag: String,
     private val listener: SpeechSource.Listener,
+    /**
+     * Try Android 12+'s dedicated on-device recognizer first. Off by default: it is
+     * unproven on Samsung phones, and the regular Google recognizer can also work offline.
+     */
+    private val tryOnDevice: Boolean = false,
 ) : SpeechSource {
 
     private val main = Handler(Looper.getMainLooper())
@@ -40,6 +45,8 @@ class AndroidSpeechSource(
     private var running = false
     private var paused = false
     private var consecutiveErrors = 0
+    /** Ask the recognizer to stay offline; turned off if no offline Spanish pack is installed. */
+    private var preferOffline = true
 
     override var engineName: String = "Android speech recognizer"
         private set
@@ -54,7 +61,14 @@ class AndroidSpeechSource(
             return
         }
         if (Build.VERSION.SDK_INT >= 33 && onDeviceAvailable()) {
-            checkOnDeviceLanguage(onReady)
+            try {
+                checkOnDeviceLanguage(onReady)
+            } catch (e: Throwable) {
+                Log.w(TAG, "on-device check failed, using regular recognizer", e)
+                useOnDevice = false
+                createRecognizer()
+                onReady()
+            }
         } else {
             useOnDevice = onDeviceAvailable()
             createRecognizer()
@@ -62,8 +76,11 @@ class AndroidSpeechSource(
         }
     }
 
-    private fun onDeviceAvailable(): Boolean =
-        Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    private fun onDeviceAvailable(): Boolean = try {
+        tryOnDevice && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+    } catch (e: Throwable) {
+        false
+    }
 
     /** Android 13+: see if the Spanish on-device pack is installed, and start its download if not. */
     private fun checkOnDeviceLanguage(onReady: () -> Unit) {
@@ -73,7 +90,7 @@ class AndroidSpeechSource(
         val finish = { onDevice: Boolean ->
             if (!answered) {
                 answered = true
-                probe.destroy()
+                try { probe.destroy() } catch (_: Throwable) {}
                 useOnDevice = onDevice
                 createRecognizer()
                 onReady()
@@ -94,7 +111,7 @@ class AndroidSpeechSource(
                         try {
                             probe.triggerModelDownload(buildIntent())
                             listener.onStatus("Downloading the offline Spanish speech pack. Using the regular recognizer until it's done.")
-                        } catch (e: Exception) {
+                        } catch (e: Throwable) {
                             Log.w(TAG, "triggerModelDownload failed", e)
                         }
                         finish(false)
@@ -116,15 +133,27 @@ class AndroidSpeechSource(
     }
 
     private fun createRecognizer() {
-        recognizer?.destroy()
-        recognizer = if (useOnDevice && Build.VERSION.SDK_INT >= 31) {
-            engineName = "Google on-device (offline)"
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-        } else {
-            val google = findGoogleRecognizer()
+        try { recognizer?.destroy() } catch (_: Throwable) {}
+        recognizer = null
+        if (useOnDevice && Build.VERSION.SDK_INT >= 31) {
+            try {
+                recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+                engineName = "Google on-device (offline)"
+            } catch (e: Throwable) {
+                Log.w(TAG, "on-device recognizer unavailable", e)
+                useOnDevice = false
+            }
+        }
+        if (recognizer == null) {
+            val google = try { findGoogleRecognizer() } catch (_: Throwable) { null }
+            recognizer = try {
+                if (google != null) SpeechRecognizer.createSpeechRecognizer(context, google)
+                else SpeechRecognizer.createSpeechRecognizer(context)
+            } catch (e: Throwable) {
+                Log.w(TAG, "Google recognizer failed, using default", e)
+                SpeechRecognizer.createSpeechRecognizer(context)
+            }
             engineName = if (google != null) "Google recognizer (prefers offline)" else "Phone's default recognizer"
-            if (google != null) SpeechRecognizer.createSpeechRecognizer(context, google)
-            else SpeechRecognizer.createSpeechRecognizer(context)
         }
         recognizer?.setRecognitionListener(recognitionListener)
     }
@@ -142,7 +171,7 @@ class AndroidSpeechSource(
         putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, languageTag)
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
         // Finish a sentence after a short pause so the translation arrives sooner.
@@ -194,9 +223,16 @@ class AndroidSpeechSource(
         if (!running || paused) return
         try {
             recognizer?.startListening(buildIntent())
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "startListening failed", e)
-            createRecognizer()
+            consecutiveErrors++
+            if (consecutiveErrors > 5) {
+                listener.onError("Speech recognition keeps failing: ${e.javaClass.simpleName}: ${e.message}")
+                running = false
+                return
+            }
+            if (useOnDevice) useOnDevice = false // fall back to the regular recognizer
+            try { createRecognizer() } catch (_: Throwable) {}
             scheduleListen(500)
         }
     }
@@ -245,8 +281,13 @@ class AndroidSpeechSource(
                         useOnDevice = false
                         createRecognizer()
                         scheduleListen(300)
+                    } else if (preferOffline) {
+                        // No offline Spanish pack yet: use the online recognizer (needs signal).
+                        preferOffline = false
+                        listener.onStatus("No offline Spanish pack on this phone yet, so listening online (needs signal).")
+                        scheduleListen(200)
                     } else {
-                        listener.onError("This phone's recognizer doesn't support $languageTag. Open the Google app > Settings > Voice > Offline speech recognition and add Spanish (US).")
+                        listener.onError("This phone's speech recognizer doesn't support $languageTag. Make sure the Google app is installed and up to date.")
                         running = false
                     }
                 }

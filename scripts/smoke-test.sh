@@ -17,7 +17,7 @@ adb shell uiautomator dump /sdcard/ui2.xml >/dev/null
 adb pull /sdcard/ui2.xml ui-after-start.xml
 adb logcat -d > logcat.txt
 echo "===== crashes ====="
-grep -A40 -E 'FATAL EXCEPTION|AndroidRuntime' logcat.txt | head -120
+grep -A40 'FATAL EXCEPTION' logcat.txt | head -120
 echo "===== app log ====="
 grep -iE 'habla|AndroidSpeechSource|mlkit|SpeechRecognizer' logcat.txt | tail -60
 echo "===== screen text ====="

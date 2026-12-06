@@ -20,14 +20,17 @@ class TranslationSession(
         fun showStatus(message: String)
         fun showHearing(text: String)
         fun showTranslation(original: String, english: String)
-        fun showError(message: String)
+        fun showError(message: String, details: String? = null)
         fun onReady(speechEngine: String, translationEngine: String)
     }
 
     private val speechListener = object : SpeechSource.Listener {
         override fun onPartialText(text: String) = ui.showHearing(text)
         override fun onStatus(message: String) = ui.showStatus(message)
-        override fun onError(message: String) = ui.showError(message)
+        override fun onError(message: String) {
+            running = false
+            ui.showError(message)
+        }
         override fun onFinalText(text: String) {
             ui.showHearing("")
             translateAndSpeak(text)
@@ -43,6 +46,20 @@ class TranslationSession(
     private var prepared = false
 
     fun start() {
+        try {
+            startUnsafe()
+        } catch (e: Throwable) {
+            fail("starting", e)
+        }
+    }
+
+    private fun fail(where: String, e: Throwable) {
+        running = false
+        try { speech.stop() } catch (_: Throwable) {}
+        ui.showError("Something went wrong while $where (${e.javaClass.simpleName}). Tap \"Copy error report\" and send it to Claude.", CrashLog.describe(e, where))
+    }
+
+    private fun startUnsafe() {
         running = true
         if (prepared) {
             speech.start()
@@ -53,17 +70,23 @@ class TranslationSession(
         translator.prepare { error ->
             if (!running) return@prepare
             if (error != null) {
-                ui.showError(error)
                 running = false
+                ui.showError(error)
                 return@prepare
             }
             ui.showStatus("Getting speech recognition ready…")
-            speech.prepare {
-                prepared = true
-                ui.onReady(speech.engineName, translator.engineName)
-                if (running) {
-                    speech.start()
+            try {
+                speech.prepare {
+                    try {
+                        prepared = true
+                        ui.onReady(speech.engineName, translator.engineName)
+                        if (running) speech.start()
+                    } catch (e: Throwable) {
+                        fail("starting the microphone", e)
+                    }
                 }
+            } catch (e: Throwable) {
+                fail("setting up speech recognition", e)
             }
         }
     }
@@ -77,13 +100,19 @@ class TranslationSession(
     }
 
     private fun translateAndSpeak(spanish: String) {
-        translator.translate(spanish) { english, error ->
-            if (english != null) {
-                ui.showTranslation(spanish, english)
-                if (running) speaker.speak(english)
-            } else {
-                ui.showError("Couldn't translate: $error")
+        try {
+            translator.translate(spanish) { english, error ->
+                if (english != null) {
+                    ui.showTranslation(spanish, english)
+                    if (running) {
+                        try { speaker.speak(english) } catch (e: Throwable) { fail("speaking the translation", e) }
+                    }
+                } else {
+                    ui.showStatus("Couldn't translate: $error")
+                }
             }
+        } catch (e: Throwable) {
+            fail("translating", e)
         }
     }
 
