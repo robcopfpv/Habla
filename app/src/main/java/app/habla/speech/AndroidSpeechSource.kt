@@ -47,6 +47,8 @@ class AndroidSpeechSource(
     private var paused = false
     private var consecutiveErrors = 0
     private var heardSomething = false
+    private var recognizersFound = ""
+    private val attemptLog = mutableListOf<String>()
 
     override val engineName: String
         get() = setups.getOrNull(setupIndex)?.description ?: "Android speech recognizer"
@@ -59,7 +61,7 @@ class AndroidSpeechSource(
         setups = buildSetups()
         setupIndex = 0
         if (setups.isEmpty()) {
-            listener.onError("This phone has no speech recognizer. Install or update the Google app from the Play Store.")
+            listener.onError("This phone has no speech recognizer. Install or update the Google app from the Play Store.", null)
             return
         }
         createRecognizer()
@@ -77,7 +79,8 @@ class AndroidSpeechSource(
             .sortedBy { if (it.serviceInfo.packageName == GOOGLE_APP) 0 else 1 }
             .map { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) to labelFor(it.serviceInfo.packageName) }
         val hasDefault = SpeechRecognizer.isRecognitionAvailable(context)
-        Log.i(TAG, "recognizers found: " + services.joinToString { it.serviceInfo.packageName + "/" + it.serviceInfo.name })
+        recognizersFound = services.joinToString { it.serviceInfo.packageName } + " (default available: $hasDefault)"
+        Log.i(TAG, "recognizers found: $recognizersFound")
 
         val tags = (listOf(languageTag) + listOf("es-US", "es-MX", "es-419", "es-ES", "es")).distinct()
         val list = mutableListOf<Setup>()
@@ -129,6 +132,7 @@ class AndroidSpeechSource(
     /** Move on to the next setup. Returns false when there are none left. */
     private fun tryNextSetup(reason: String): Boolean {
         Log.i(TAG, "${setups[setupIndex].description} failed: $reason")
+        attemptLog += "${setups[setupIndex].description}: $reason"
         if (setupIndex + 1 >= setups.size) return false
         setupIndex++
         consecutiveErrors = 0
@@ -196,7 +200,9 @@ class AndroidSpeechSource(
         listener.onError(
             "None of this phone's speech recognizers would accept Spanish. " +
                 "Open the Play Store and update the \"Google\" app, then try again. " +
-                "To work offline, also download Spanish in the Google app: Settings > Voice > Offline speech recognition."
+                "To work offline, also download Spanish in the Google app: Settings > Voice > Offline speech recognition.",
+            "Recognizers on phone: $recognizersFound\nTried:\n" + attemptLog.joinToString("\n") +
+                "\n" + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE
         )
     }
 
@@ -244,7 +250,7 @@ class AndroidSpeechSource(
 
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                     running = false
-                    listener.onError("The app needs microphone permission.")
+                    listener.onError("The app needs microphone permission.", null)
                 }
 
                 // This recognizer can't do this language (or its offline pack is missing): try the next setup.

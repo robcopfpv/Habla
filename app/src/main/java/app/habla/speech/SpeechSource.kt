@@ -23,7 +23,7 @@ interface SpeechSource {
         fun onEngineChanged(name: String) {}
 
         /** Something went wrong that the person needs to know about. */
-        fun onError(message: String)
+        fun onError(message: String, details: String? = null)
     }
 
     /** Human-readable name of the engine actually in use, for the screen. */
