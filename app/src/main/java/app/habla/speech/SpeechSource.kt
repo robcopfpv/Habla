@@ -1,4 +1,4 @@
-package com.foodtrucktranslator.speech
+package app.habla.speech
 
 /**
  * Turns what a customer says into text.

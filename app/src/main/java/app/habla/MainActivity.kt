@@ -1,4 +1,4 @@
-package com.foodtrucktranslator
+package app.habla
 
 import android.Manifest
 import android.app.Activity

@@ -1,11 +1,11 @@
-package com.foodtrucktranslator
+package app.habla
 
 import android.content.Context
-import com.foodtrucktranslator.audio.EarbudSpeaker
-import com.foodtrucktranslator.speech.AndroidSpeechSource
-import com.foodtrucktranslator.speech.SpeechSource
-import com.foodtrucktranslator.translate.MlKitTranslator
-import com.foodtrucktranslator.translate.Translator
+import app.habla.audio.EarbudSpeaker
+import app.habla.speech.AndroidSpeechSource
+import app.habla.speech.SpeechSource
+import app.habla.translate.MlKitTranslator
+import app.habla.translate.Translator
 
 /**
  * Wires the three steps together: hear Spanish -> translate -> speak English into the earbuds.

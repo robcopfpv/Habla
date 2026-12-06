@@ -26,12 +26,12 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk TruckTranslator.apk
+          cp app/build/outputs/apk/debug/app-debug.apk Habla.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TruckTranslator-apk
-          path: TruckTranslator.apk
+          name: Habla-apk
+          path: Habla.apk
 
       # Every push to main replaces the "Latest test build" download on the Releases page.
       - name: Publish latest test build
@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest TruckTranslator.apk \
+          gh release create latest Habla.apk \
             --title "Latest test build" \
-            --notes "Built from ${GITHUB_SHA::7}. On your Android phone, tap TruckTranslator.apk below to download and install it." \
+            --notes "Built from ${GITHUB_SHA::7}. On your Android phone, tap Habla.apk below to download and install it." \
             --prerelease

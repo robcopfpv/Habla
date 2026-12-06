@@ -1,4 +1,4 @@
-package com.foodtrucktranslator.speech
+package app.habla.speech
 
 import android.content.ComponentName
 import android.content.Context

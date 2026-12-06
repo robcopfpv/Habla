@@ -1,4 +1,4 @@
-package com.foodtrucktranslator.translate
+package app.habla.translate
 
 /**
  * Translates text from the customer's language into English.

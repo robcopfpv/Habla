@@ -1,4 +1,4 @@
-# Truck Translator
+# Habla
 
 Hear your Spanish-speaking customers in English, live, through your Bluetooth earbuds.
 
@@ -8,9 +8,9 @@ The phone's microphone listens to the customer, the app turns their Spanish into
 
 ## Install it on your phone
 
-1. On your Android phone, open this project's **Releases** page and tap **TruckTranslator.apk** under "Latest test build".
+1. On your Android phone, open this project's **Releases** page and tap **Habla.apk** under "Latest test build".
 2. When the download finishes, tap it. If Android asks, allow your browser (or Files app) to **Install unknown apps**, then tap **Install**.
-3. Open **Truck Translator**. On the first START it asks for the microphone; tap **While using the app**.
+3. Open **Habla**. On the first START it asks for the microphone; tap **While using the app**.
 4. The first START needs internet (Wi-Fi is best). It downloads the free Spanish translation pack (about 30 MB) and, on Android 13, the offline Spanish speech pack.
 
 Each new test build installs over the old one, so you don't have to uninstall first.

@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.foodtrucktranslator"
+    namespace = "app.habla"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.foodtrucktranslator"
+        applicationId = "app.habla"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

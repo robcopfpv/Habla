@@ -1,4 +1,4 @@
-package com.foodtrucktranslator.audio
+package app.habla.audio
 
 import android.content.Context
 import android.media.AudioAttributes

@@ -1,4 +1,4 @@
-package com.foodtrucktranslator.translate
+package app.habla.translate
 
 import com.google.mlkit.common.model.DownloadConditions
 import com.google.mlkit.nl.translate.TranslateLanguage
