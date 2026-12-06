@@ -19,6 +19,9 @@ interface SpeechSource {
         /** Short status for the screen, such as "Listening" or "Downloading Spanish speech pack". */
         fun onStatus(message: String)
 
+        /** The recognizer setup in use changed (for the info line at the bottom of the screen). */
+        fun onEngineChanged(name: String) {}
+
         /** Something went wrong that the person needs to know about. */
         fun onError(message: String)
     }

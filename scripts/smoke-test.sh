@@ -19,7 +19,7 @@ adb logcat -d > logcat.txt
 echo "===== crashes ====="
 grep -A40 'FATAL EXCEPTION' logcat.txt | head -120
 echo "===== app log ====="
-grep -iE 'habla|AndroidSpeechSource|mlkit|SpeechRecognizer' logcat.txt | tail -60
+grep -E 'AndroidSpeechSource|SodaSpeech|GoogleRecognition|FATAL' logcat.txt | tail -60
 echo "===== screen text ====="
 grep -o 'text="[^"]\+"' ui-after-start.xml
 if grep -q 'FATAL EXCEPTION' logcat.txt; then exit 1; fi

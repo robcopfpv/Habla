@@ -255,7 +255,22 @@ class MainActivity : Activity(), TranslationSession.Ui {
 
         // Accent picker
         val spinner = Spinner(this)
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, accents.map { it.label })
+        // Explicit text colors: the default spinner text is dark and disappears on this dark screen.
+        spinner.adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, accents.map { it.label }) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                (super.getView(position, convertView, parent) as TextView).apply {
+                    setTextColor(Color.WHITE)
+                    textSize = 16f
+                }
+
+            override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                (super.getDropDownView(position, convertView, parent) as TextView).apply {
+                    setTextColor(Color.WHITE)
+                    setBackgroundColor(Color.parseColor("#2A2A2A"))
+                    textSize = 18f
+                    setPadding(dp(16), dp(14), dp(16), dp(14))
+                }
+        }
         val saved = prefs.getString(KEY_ACCENT, accents[0].tag)
         spinner.setSelection(accents.indexOfFirst { it.tag == saved }.coerceAtLeast(0), false)
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {

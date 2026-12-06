@@ -27,6 +27,7 @@ class TranslationSession(
     private val speechListener = object : SpeechSource.Listener {
         override fun onPartialText(text: String) = ui.showHearing(text)
         override fun onStatus(message: String) = ui.showStatus(message)
+        override fun onEngineChanged(name: String) = ui.onReady(name, translator.engineName)
         override fun onError(message: String) {
             running = false
             ui.showError(message)
