@@ -317,6 +317,19 @@ class MainActivity : Activity(), TranslationSession.Ui {
         box.addView(rateRow)
 
         box.addView(Button(this).apply {
+            text = "Download offline Spanish"
+            setOnClickListener {
+                statusText.text = "Checking offline Spanish…"
+                val tag = prefs.getString(KEY_ACCENT, accents[0].tag) ?: accents[0].tag
+                try {
+                    app.habla.speech.OfflineSpeechPack.download(this@MainActivity, tag) { msg -> showStatus(msg) }
+                } catch (e: Throwable) {
+                    showError("Couldn't check offline Spanish (${e.javaClass.simpleName}).", CrashLog.describe(e, "offline pack download"))
+                }
+            }
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+
+        box.addView(Button(this).apply {
             text = "Test earbuds"
             setOnClickListener {
                 refreshEarbuds()

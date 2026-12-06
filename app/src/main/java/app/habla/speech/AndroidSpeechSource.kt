@@ -72,22 +72,30 @@ class AndroidSpeechSource(
         } catch (e: Throwable) {
             emptyList()
         }
-        val googleInfo = services.firstOrNull { it.serviceInfo.packageName == GOOGLE_APP }
-            ?: services.firstOrNull { it.serviceInfo.packageName.startsWith("com.google.") }
-        val google = googleInfo?.serviceInfo?.let { ComponentName(it.packageName, it.name) }
+        // Every Google recognizer on the phone, the Google app first (it can work online).
+        val googles = services.filter { it.serviceInfo.packageName.startsWith("com.google.") }
+            .sortedBy { if (it.serviceInfo.packageName == GOOGLE_APP) 0 else 1 }
+            .map { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) to labelFor(it.serviceInfo.packageName) }
         val hasDefault = SpeechRecognizer.isRecognitionAvailable(context)
         Log.i(TAG, "recognizers found: " + services.joinToString { it.serviceInfo.packageName + "/" + it.serviceInfo.name })
 
         val tags = (listOf(languageTag) + listOf("es-US", "es-MX", "es-419", "es-ES", "es")).distinct()
         val list = mutableListOf<Setup>()
         for ((i, tag) in tags.withIndex()) {
-            if (google != null) {
-                if (i == 0) list += Setup(google, "Google", offline = true, tag = tag)
-                list += Setup(google, "Google", offline = false, tag = tag)
+            for ((component, label) in googles) {
+                if (i == 0) list += Setup(component, label, offline = true, tag = tag)
+                list += Setup(component, label, offline = false, tag = tag)
             }
             if (hasDefault) list += Setup(null, "phone's default", offline = false, tag = tag)
         }
         return list
+    }
+
+    private fun labelFor(pkg: String) = when (pkg) {
+        GOOGLE_APP -> "Google app"
+        "com.google.android.tts" -> "Speech Services by Google"
+        "com.google.android.as" -> "Android System Intelligence"
+        else -> pkg
     }
 
     private fun createRecognizer() {
